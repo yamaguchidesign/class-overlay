@@ -57,34 +57,91 @@ function getSiteKey(url) {
     }
 }
 
+// http / https のページだけが対象（chrome:// やウェブストアは入れられない）
+function canUseSitePermission(url) {
+    try {
+        const u = new URL(url);
+        return u.protocol === 'https:' || u.protocol === 'http:';
+    } catch (e) {
+        return false;
+    }
+}
+
+// 現在のサイトへの許可を求める（ポップアップ内のクリックから呼ぶこと）
+function requestHostPermissionForCurrentTab() {
+    const origin = getSiteKey(currentTab.url);
+    return chrome.permissions.request({ origins: [origin + '/*'] });
+}
+
+// content script が入っていなければその場で入れる（再読み込み不要）
+async function ensureInjected() {
+    const origin = getSiteKey(currentTab.url);
+    await chrome.runtime.sendMessage({
+        action: 'registerAndInject',
+        origin: origin,
+        tabId: currentTab.id
+    });
+}
+
 // 拡張機能の状態を切り替え
 async function toggleExtension(enabled) {
-    // まずサイトごとの設定に保存
     try {
+        if (!canUseSitePermission(currentTab.url)) {
+            statusText.textContent = 'このページでは使えません（http / https のページのみ）';
+            statusText.style.color = '#d32f2f';
+            return;
+        }
+        const origin = getSiteKey(currentTab.url);
+
+        if (enabled) {
+            // サイトごとの許可を先に求める（クリックの直後に呼ぶ必要がある）
+            let granted = false;
+            try {
+                granted = await requestHostPermissionForCurrentTab();
+            } catch (e) {
+                granted = false;
+            }
+            if (!granted) {
+                statusText.textContent = 'このサイトの許可が得られなかったため、オンにできませんでした';
+                statusText.style.color = '#d32f2f';
+                return;
+            }
+        }
+
         await saveSiteSettings(enabled);
         updateUI(enabled);
 
-        // content scriptが読み込まれているかチェック
+        if (enabled) {
+            // 登録（次回以降の読み込み用）と、開いているタブへの注入
+            await ensureInjected();
+        } else {
+            await chrome.runtime.sendMessage({ action: 'unregisterOrigin', origin: origin });
+        }
+
+        // 開いているタブの表示を切り替える
         try {
             const response = await chrome.tabs.sendMessage(currentTab.id, {
                 action: 'toggleOverlay',
                 enabled: enabled
             });
-
             if (response && response.success) {
                 statusText.textContent = enabled ? 'オーバーレイ表示が有効です' : 'オーバーレイ表示が無効です';
                 statusText.style.color = enabled ? '#4CAF50' : '#666';
-            } else {
-                statusText.textContent = '設定を保存しました。ページを再読み込みしてください。';
-                statusText.style.color = '#ff9800';
+                return;
             }
         } catch (error) {
-            console.log('content scriptが読み込まれていません。設定のみ保存しました。');
+            console.log('content scriptに届きませんでした:', error);
+        }
+        if (enabled) {
             statusText.textContent = '設定を保存しました。ページを再読み込みしてください。';
             statusText.style.color = '#ff9800';
+        } else {
+            // 無効にしたタブにまだ content script が無ければ、そもそも表示されていない
+            statusText.textContent = 'オーバーレイ表示が無効です';
+            statusText.style.color = '#666';
         }
     } catch (storageError) {
-        console.error('ストレージ保存エラー:', storageError);
+        console.error('切り替えエラー:', storageError);
         statusText.textContent = 'エラー: 設定の保存に失敗しました';
         statusText.style.color = '#d32f2f';
     }
@@ -181,6 +238,18 @@ async function initialize() {
             return;
         }
 
+        // 以前オンにしたサイトで許可が残っていれば、再読み込みなしで入れ直す
+        if (canUseSitePermission(currentTab.url)) {
+            const origin = getSiteKey(currentTab.url);
+            const stored = await chrome.storage.local.get(['siteSettings']);
+            if ((stored.siteSettings || {})[origin]) {
+                const hasPerm = await chrome.permissions.contains({ origins: [origin + '/*'] });
+                if (hasPerm) {
+                    await ensureInjected();
+                }
+            }
+        }
+
         // 拡張機能の状態を取得
         const status = await getExtensionStatus();
 
@@ -203,7 +272,12 @@ async function initialize() {
             }
         } catch (error) {
             // content scriptが読み込まれていない場合
-            if (status.enabled) {
+            const hasPermNow = canUseSitePermission(currentTab.url) &&
+                await chrome.permissions.contains({ origins: [getSiteKey(currentTab.url) + '/*'] });
+            if (status.enabled && canUseSitePermission(currentTab.url) && !hasPermNow) {
+                statusText.textContent = 'このサイトでは以前オンにしていました。再度オンにすると、サイトごとの許可を求められます。';
+                statusText.style.color = '#ff9800';
+            } else if (status.enabled) {
                 statusText.textContent = '設定は有効ですが、ページを再読み込みしてください';
                 statusText.style.color = '#ff9800';
             } else {

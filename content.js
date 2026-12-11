@@ -491,7 +491,17 @@ function updateMouseOverlayPosition(event) {
 }
 
 // イベントリスナーを追加する関数
+let listenersAdded = false;
 function addEventListeners() {
+    // 二重登録を防ぐ（オン→オフ→オンで増えないように）
+    if (listenersAdded) {
+        if (!mouseOverlayElement || !mouseOverlayElement.isConnected) {
+            mouseOverlayElement = createMouseOverlayElement(document.body);
+            document.body.appendChild(mouseOverlayElement);
+        }
+        return;
+    }
+    listenersAdded = true;
     // マウスオーバー用のオーバーレイ要素を作成
     if (!mouseOverlayElement) {
         mouseOverlayElement = createMouseOverlayElement(document.body);
@@ -629,7 +639,7 @@ function setModeSettings(displayMode) {
 }
 
 // メッセージリスナー（popupからの制御）
-chrome.runtime.onMessage.addListener(async function (request, sender, sendResponse) {
+chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
     if (request.action === 'toggleOverlay') {
         isOverlayEnabled = request.enabled;
         currentUrl = getCurrentUrl();
@@ -642,12 +652,13 @@ chrome.runtime.onMessage.addListener(async function (request, sender, sendRespon
             removeEventListeners();
         }
 
-        // サイトごとの設定を保存
-        const siteSettings = await getSiteSettings();
-        siteSettings[siteKey] = isOverlayEnabled;
-        setSiteSettings(siteSettings);
-
-        sendResponse({ success: true });
+        // サイトごとの設定を保存してから返事する（返事を待たせるので true を返す）
+        getSiteSettings().then(function (siteSettings) {
+            siteSettings[siteKey] = isOverlayEnabled;
+            setSiteSettings(siteSettings);
+            sendResponse({ success: true });
+        });
+        return true;
     }
 
     if (request.action === 'changeMode') {

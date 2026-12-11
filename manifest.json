@@ -1,25 +1,20 @@
 {
     "manifest_version": 3,
     "name": "クラス名オーバーレイ表示",
-    "version": "1.0",
+    "version": "1.0.1",
     "description": "ページ内の要素にマウスオーバーするとクラス名をオーバーレイで表示します",
     "permissions": [
         "activeTab",
-        "storage"
+        "storage",
+        "scripting"
     ],
-    "content_scripts": [
-        {
-            "matches": [
-                "<all_urls>"
-            ],
-            "js": [
-                "content.js"
-            ],
-            "css": [
-                "content.css"
-            ]
-        }
+    "optional_host_permissions": [
+        "https://*/*",
+        "http://*/*"
     ],
+    "background": {
+        "service_worker": "background.js"
+    },
     "action": {
         "default_popup": "popup.html",
         "default_title": "クラス名オーバーレイ表示"
