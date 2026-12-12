@@ -1,0 +1,90 @@
+{
+  "extName": {
+    "message": "Class Name Overlay - Show Tag, Class & ID"
+  },
+  "extDescription": {
+    "message": "Show the tag, class and ID of every element right on the page. Hover to inspect, or label everything at once."
+  },
+  "popupTitle": {
+    "message": "Class Name Overlay"
+  },
+  "popupSubtitle": {
+    "message": "Show element class names"
+  },
+  "toggleLabel": {
+    "message": "Show overlay"
+  },
+  "modeLabel": {
+    "message": "Display mode"
+  },
+  "modeAllAndMouse": {
+    "message": "Show all + hover"
+  },
+  "modeMouseOnly": {
+    "message": "Hover only"
+  },
+  "howToTitle": {
+    "message": "How to use"
+  },
+  "howToBody": {
+    "message": "Turn this on to see the tag name, class name and ID of elements on the page as an overlay."
+  },
+  "noteLabel": {
+    "message": "Note:"
+  },
+  "noteBody": {
+    "message": "Settings are saved per site. A site you open for the first time starts with the overlay off."
+  },
+  "statusLoading": {
+    "message": "Loading..."
+  },
+  "statusUnsupported": {
+    "message": "Not available on this page (http / https pages only)"
+  },
+  "statusPermissionDenied": {
+    "message": "Could not turn on: permission for this site was not granted"
+  },
+  "statusEnabled": {
+    "message": "Overlay is on"
+  },
+  "statusDisabled": {
+    "message": "Overlay is off"
+  },
+  "statusEnabledMode": {
+    "message": "Overlay is on ($mode$)",
+    "placeholders": {
+      "mode": {
+        "content": "$1"
+      }
+    }
+  },
+  "statusSavedReload": {
+    "message": "Settings saved. Please reload the page."
+  },
+  "statusSaveError": {
+    "message": "Error: could not save settings"
+  },
+  "statusModeChanged": {
+    "message": "Mode changed ($mode$)",
+    "placeholders": {
+      "mode": {
+        "content": "$1"
+      }
+    }
+  },
+  "statusModeFailed": {
+    "message": "Could not change the mode"
+  },
+  "statusErrorReload": {
+    "message": "Error: please reload the page"
+  },
+  "statusNoTab": {
+    "message": "Tab not found"
+  },
+  "statusAskAgain": {
+    "message": "You turned this on for this site before. Turn it on again and Chrome will ask for permission for this site."
+  },
+  "statusEnabledReload": {
+    "message": "Setting is on, but please reload the page"
+  }
+}

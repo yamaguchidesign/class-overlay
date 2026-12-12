@@ -1,8 +1,8 @@
 {
     "manifest_version": 3,
-    "name": "クラス名オーバーレイ表示",
+    "name": "__MSG_extName__",
     "version": "1.0.1",
-    "description": "ページ内の要素にマウスオーバーするとクラス名をオーバーレイで表示します",
+    "description": "__MSG_extDescription__",
     "permissions": [
         "activeTab",
         "storage",
@@ -17,12 +17,13 @@
     },
     "action": {
         "default_popup": "popup.html",
-        "default_title": "クラス名オーバーレイ表示"
+        "default_title": "__MSG_extName__"
     },
     "icons": {
         "16": "icon16.png",
         "48": "icon48.png",
         "128": "icon128.png"
     },
-    "privacy_policy": "https://YOUR_USERNAME.github.io/YOUR_REPO_NAME/privacy-policy.html"
+    "privacy_policy": "https://YOUR_USERNAME.github.io/YOUR_REPO_NAME/privacy-policy.html",
+    "default_locale": "en"
 }

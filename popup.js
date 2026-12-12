@@ -87,7 +87,7 @@ async function ensureInjected() {
 async function toggleExtension(enabled) {
     try {
         if (!canUseSitePermission(currentTab.url)) {
-            statusText.textContent = 'このページでは使えません（http / https のページのみ）';
+            statusText.textContent = chrome.i18n.getMessage('statusUnsupported');
             statusText.style.color = '#d32f2f';
             return;
         }
@@ -102,7 +102,7 @@ async function toggleExtension(enabled) {
                 granted = false;
             }
             if (!granted) {
-                statusText.textContent = 'このサイトの許可が得られなかったため、オンにできませんでした';
+                statusText.textContent = chrome.i18n.getMessage('statusPermissionDenied');
                 statusText.style.color = '#d32f2f';
                 return;
             }
@@ -125,7 +125,7 @@ async function toggleExtension(enabled) {
                 enabled: enabled
             });
             if (response && response.success) {
-                statusText.textContent = enabled ? 'オーバーレイ表示が有効です' : 'オーバーレイ表示が無効です';
+                statusText.textContent = enabled ? chrome.i18n.getMessage('statusEnabled') : chrome.i18n.getMessage('statusDisabled');
                 statusText.style.color = enabled ? '#4CAF50' : '#666';
                 return;
             }
@@ -133,16 +133,16 @@ async function toggleExtension(enabled) {
             console.log('content scriptに届きませんでした:', error);
         }
         if (enabled) {
-            statusText.textContent = '設定を保存しました。ページを再読み込みしてください。';
+            statusText.textContent = chrome.i18n.getMessage('statusSavedReload');
             statusText.style.color = '#ff9800';
         } else {
             // 無効にしたタブにまだ content script が無ければ、そもそも表示されていない
-            statusText.textContent = 'オーバーレイ表示が無効です';
+            statusText.textContent = chrome.i18n.getMessage('statusDisabled');
             statusText.style.color = '#666';
         }
     } catch (storageError) {
         console.error('切り替えエラー:', storageError);
-        statusText.textContent = 'エラー: 設定の保存に失敗しました';
+        statusText.textContent = chrome.i18n.getMessage('statusSaveError');
         statusText.style.color = '#d32f2f';
     }
 }
@@ -178,7 +178,7 @@ function updateModeUI(mode) {
 // ステータステキストの更新
 function updateStatusText(enabled) {
     // この関数は初期化時にのみ使用され、詳細なステータス表示はinitialize()で行う
-    statusText.textContent = '読み込み中...';
+    statusText.textContent = chrome.i18n.getMessage('statusLoading');
     statusText.style.color = '#666';
 }
 
@@ -204,16 +204,16 @@ async function changeMode(mode) {
         });
 
         if (response && response.success) {
-            const modeText = mode === 'all_and_mouse' ? '全表示 + マウスオーバー' : 'マウスオーバーのみ';
-            statusText.textContent = `モードを変更しました (${modeText})`;
+            const modeText = mode === 'all_and_mouse' ? chrome.i18n.getMessage('modeAllAndMouse') : chrome.i18n.getMessage('modeMouseOnly');
+            statusText.textContent = chrome.i18n.getMessage('statusModeChanged', modeText);
             statusText.style.color = '#4CAF50';
         } else {
-            statusText.textContent = 'モード変更に失敗しました';
+            statusText.textContent = chrome.i18n.getMessage('statusModeFailed');
             statusText.style.color = '#d32f2f';
         }
     } catch (error) {
         console.error('モード変更エラー:', error);
-        statusText.textContent = 'エラー: ページを再読み込みしてください';
+        statusText.textContent = chrome.i18n.getMessage('statusErrorReload');
         statusText.style.color = '#d32f2f';
     }
 }
@@ -233,7 +233,7 @@ async function initialize() {
         currentTab = await getCurrentTab();
 
         if (!currentTab) {
-            statusText.textContent = 'タブが見つかりません';
+            statusText.textContent = chrome.i18n.getMessage('statusNoTab');
             statusText.style.color = '#d32f2f';
             return;
         }
@@ -263,11 +263,11 @@ async function initialize() {
             await chrome.tabs.sendMessage(currentTab.id, { action: 'ping' });
             // content scriptが正常に動作している場合
             if (status.enabled) {
-                const modeText = status.mode === 'all_and_mouse' ? '全表示 + マウスオーバー' : 'マウスオーバーのみ';
-                statusText.textContent = `オーバーレイ表示が有効です (${modeText})`;
+                const modeText = status.mode === 'all_and_mouse' ? chrome.i18n.getMessage('modeAllAndMouse') : chrome.i18n.getMessage('modeMouseOnly');
+                statusText.textContent = chrome.i18n.getMessage('statusEnabledMode', modeText);
                 statusText.style.color = '#4CAF50';
             } else {
-                statusText.textContent = 'オーバーレイ表示が無効です';
+                statusText.textContent = chrome.i18n.getMessage('statusDisabled');
                 statusText.style.color = '#666';
             }
         } catch (error) {
@@ -275,20 +275,20 @@ async function initialize() {
             const hasPermNow = canUseSitePermission(currentTab.url) &&
                 await chrome.permissions.contains({ origins: [getSiteKey(currentTab.url) + '/*'] });
             if (status.enabled && canUseSitePermission(currentTab.url) && !hasPermNow) {
-                statusText.textContent = 'このサイトでは以前オンにしていました。再度オンにすると、サイトごとの許可を求められます。';
+                statusText.textContent = chrome.i18n.getMessage('statusAskAgain');
                 statusText.style.color = '#ff9800';
             } else if (status.enabled) {
-                statusText.textContent = '設定は有効ですが、ページを再読み込みしてください';
+                statusText.textContent = chrome.i18n.getMessage('statusEnabledReload');
                 statusText.style.color = '#ff9800';
             } else {
-                statusText.textContent = 'オーバーレイ表示が無効です';
+                statusText.textContent = chrome.i18n.getMessage('statusDisabled');
                 statusText.style.color = '#666';
             }
         }
 
     } catch (error) {
         console.error('初期化エラー:', error);
-        statusText.textContent = 'エラー: ページを再読み込みしてください';
+        statusText.textContent = chrome.i18n.getMessage('statusErrorReload');
         statusText.style.color = '#d32f2f';
     }
 }
