@@ -14,6 +14,34 @@ const DISPLAY_MODES = {
 
 let currentDisplayMode = DISPLAY_MODES.ALL_AND_MOUSE; // デフォルトモード
 
+// タグ名・クラス名・IDを色分けしたspanとしてoverlayに組み立てる（textContentで入れるのでページ由来の文字はHTMLとして解釈されない）
+function renderOverlayLabels(overlay, tagName, classes, id) {
+    // 既存の中身をクリア
+    overlay.textContent = '';
+
+    const addSpan = (text, style) => {
+        const span = document.createElement('span');
+        span.style.cssText = style;
+        span.textContent = text;
+        overlay.appendChild(span);
+    };
+
+    // タグ名（青背景、白文字、太字）
+    if (tagName) {
+        addSpan(tagName, 'background: rgba(33, 150, 243, 0.9); color: white; padding: 1px 4px; border-radius: 2px; font-weight: bold; margin-right: 2px;');
+    }
+
+    // クラス名（緑背景、白文字、通常）
+    if (classes) {
+        addSpan(classes, 'background: rgba(34, 139, 34, 0.9); color: white; padding: 1px 4px; border-radius: 2px; margin-right: 2px;');
+    }
+
+    // ID（紫背景、白文字、イタリック）
+    if (id) {
+        addSpan(id, 'background: rgba(156, 39, 176, 0.9); color: white; padding: 1px 4px; border-radius: 2px; font-style: italic;');
+    }
+}
+
 // オーバーレイ要素を作成する関数
 function createOverlayElement(element) {
     const overlay = document.createElement('div');
@@ -24,25 +52,7 @@ function createOverlayElement(element) {
     const classes = getElementClasses(element);
     const id = getElementId(element);
 
-    // 色分けされたHTMLを作成
-    let htmlContent = '';
-
-    // タグ名（青背景、白文字、太字）
-    if (tagName) {
-        htmlContent += `<span style="background: rgba(33, 150, 243, 0.9); color: white; padding: 1px 4px; border-radius: 2px; font-weight: bold; margin-right: 2px;">${tagName}</span>`;
-    }
-
-    // クラス名（緑背景、白文字、通常）
-    if (classes) {
-        htmlContent += `<span style="background: rgba(34, 139, 34, 0.9); color: white; padding: 1px 4px; border-radius: 2px; margin-right: 2px;">${classes}</span>`;
-    }
-
-    // ID（紫背景、白文字、イタリック）
-    if (id) {
-        htmlContent += `<span style="background: rgba(156, 39, 176, 0.9); color: white; padding: 1px 4px; border-radius: 2px; font-style: italic;">${id}</span>`;
-    }
-
-    overlay.innerHTML = htmlContent;
+    renderOverlayLabels(overlay, tagName, classes, id);
 
     overlay.style.cssText = `
     position: absolute;
@@ -75,25 +85,7 @@ function createMouseOverlayElement(element) {
     const classes = getElementClasses(element);
     const id = getElementId(element);
 
-    // 色分けされたHTMLを作成（既存と同じスタイリング）
-    let htmlContent = '';
-
-    // タグ名（青背景、白文字、太字）
-    if (tagName) {
-        htmlContent += `<span style="background: rgba(33, 150, 243, 0.9); color: white; padding: 1px 4px; border-radius: 2px; font-weight: bold; margin-right: 2px;">${tagName}</span>`;
-    }
-
-    // クラス名（緑背景、白文字、通常）
-    if (classes) {
-        htmlContent += `<span style="background: rgba(34, 139, 34, 0.9); color: white; padding: 1px 4px; border-radius: 2px; margin-right: 2px;">${classes}</span>`;
-    }
-
-    // ID（紫背景、白文字、イタリック）
-    if (id) {
-        htmlContent += `<span style="background: rgba(156, 39, 176, 0.9); color: white; padding: 1px 4px; border-radius: 2px; font-style: italic;">${id}</span>`;
-    }
-
-    overlay.innerHTML = htmlContent;
+    renderOverlayLabels(overlay, tagName, classes, id);
 
     overlay.style.cssText = `
     position: fixed;
@@ -444,22 +436,7 @@ function showMouseOverlay(element, event) {
     const classes = getElementClasses(element);
     const id = getElementId(element);
 
-    // 色分けされたHTMLを作成
-    let htmlContent = '';
-
-    if (tagName) {
-        htmlContent += `<span style="background: rgba(33, 150, 243, 0.9); color: white; padding: 1px 4px; border-radius: 2px; font-weight: bold; margin-right: 2px;">${tagName}</span>`;
-    }
-
-    if (classes) {
-        htmlContent += `<span style="background: rgba(34, 139, 34, 0.9); color: white; padding: 1px 4px; border-radius: 2px; margin-right: 2px;">${classes}</span>`;
-    }
-
-    if (id) {
-        htmlContent += `<span style="background: rgba(156, 39, 176, 0.9); color: white; padding: 1px 4px; border-radius: 2px; font-style: italic;">${id}</span>`;
-    }
-
-    mouseOverlayElement.innerHTML = htmlContent;
+    renderOverlayLabels(mouseOverlayElement, tagName, classes, id);
 
     // マウス位置にオーバーレイを配置
     const x = event.clientX + 10;
@@ -629,7 +606,7 @@ function setModeSettings(displayMode) {
 }
 
 // メッセージリスナー（popupからの制御）
-chrome.runtime.onMessage.addListener(async function (request, sender, sendResponse) {
+chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
     if (request.action === 'toggleOverlay') {
         isOverlayEnabled = request.enabled;
         currentUrl = getCurrentUrl();
@@ -642,12 +619,15 @@ chrome.runtime.onMessage.addListener(async function (request, sender, sendRespon
             removeEventListeners();
         }
 
-        // サイトごとの設定を保存
-        const siteSettings = await getSiteSettings();
-        siteSettings[siteKey] = isOverlayEnabled;
-        setSiteSettings(siteSettings);
-
-        sendResponse({ success: true });
+        // サイトごとの設定を保存してから応答（非同期なので true を返してポートを開けておく）
+        getSiteSettings().then(function (siteSettings) {
+            siteSettings[siteKey] = isOverlayEnabled;
+            setSiteSettings(siteSettings);
+            sendResponse({ success: true });
+        }).catch(function () {
+            sendResponse({ success: false });
+        });
+        return true;
     }
 
     if (request.action === 'changeMode') {

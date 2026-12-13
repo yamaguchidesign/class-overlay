@@ -103,20 +103,50 @@ test('shouldMoveElementUp: 親と重なったら親を動かす', () => {
   assert.equal(c.shouldMoveElementUp(parent, child), false);
 });
 
-// ---- 本物の欠陥（todo） ----
+// ---- 修正した欠陥の回帰テスト ----
 
-test('欠陥: createOverlayElement が id を HTML として埋め込む（<を含む id でタグが生える）', { todo: 'id/class を innerHTML に生で入れている' }, () => {
-  const made = { style: {}, classList: { contains: () => false } };
-  c.document.createElement = () => made;
-  const e = { tagName: 'DIV', classList: [], id: '<img src=x onerror=alert(1)>' };
-  c.createOverlayElement(e);
-  assert.ok(!/<img/i.test(made.innerHTML), 'innerHTML に <img が生のまま入っている: ' + made.innerHTML);
+// 最小のDOM風スタブ（textContent / appendChild / style）
+function fakeEl() {
+  const el = {
+    style: {},
+    classList: { contains: () => false },
+    children: [],
+    _text: '',
+    appendChild(ch) { el.children.push(ch); return ch; },
+  };
+  Object.defineProperty(el, 'textContent', {
+    get() { return el._text; },
+    set(v) { el._text = v; if (v === '') el.children.length = 0; },
+  });
+  return el;
+}
+
+test('createOverlayElement は id/class/tag を innerHTML ではなく textContent で入れる（XSS防止）', () => {
+  c.document.createElement = () => fakeEl();
+  const payload = '<img src=x onerror=alert(1)>';
+  const e = { tagName: 'DIV', classList: ['<b>x</b>'], id: payload };
+  const made = c.createOverlayElement(e);
+  assert.equal(made.innerHTML, undefined, 'innerHTML を使っていない');
+  const texts = made.children.map((s) => s.textContent);
+  assert.ok(texts.includes('#' + payload), 'id が文字としてそのまま入る');
+  assert.ok(texts.some((t) => t.includes('<b>x</b>')), 'class も文字としてそのまま入る');
+  assert.ok(texts.includes('div') || texts.includes('DIV'), 'タグ名が入る');
 });
 
-test('欠陥: メッセージリスナーが非同期で sendResponse するのに true を返さない', { todo: 'toggleOverlay は await 後に sendResponse。return true が無く応答前にポートが閉じる' }, async () => {
-  let responded = false;
+test('メッセージリスナー: toggleOverlay は true を返し、保存後に sendResponse する', async () => {
   const listener = c.__listeners[0];
-  const ret = listener({ action: 'toggleOverlay', enabled: false }, {}, () => { responded = true; });
-  // 同期で応答するか、true を返して非同期応答を宣言するか、どちらかが必要
-  assert.ok(responded || ret === true, '同期応答もせず true も返していない');
+  let resp = null;
+  const ret = listener({ action: 'toggleOverlay', enabled: false }, {}, (r) => { resp = r; });
+  assert.equal(ret, true, '非同期応答を宣言する true を返す');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(JSON.stringify(resp), '{"success":true}');
+});
+
+test('メッセージリスナー: ping / getStatus は同期で応答する', () => {
+  const listener = c.__listeners[0];
+  let r1 = null, r2 = null;
+  listener({ action: 'ping' }, {}, (r) => { r1 = r; });
+  listener({ action: 'getStatus' }, {}, (r) => { r2 = r; });
+  assert.equal(JSON.stringify(r1), '{"pong":true}');
+  assert.equal(typeof r2.enabled, 'boolean');
 });
