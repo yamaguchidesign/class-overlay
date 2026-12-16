@@ -82,18 +82,26 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
   if (request.action === "registerAndInject") {
     registerAndInjectTab(request.origin, request.tabId).then(function () {
       sendResponse({ success: true });
+    }).catch(function (e) {
+      console.error("registerAndInject failed:", e);
+      sendResponse({ success: false });
     });
     return true;
   }
   if (request.action === "unregisterOrigin") {
     unregisterContentScriptForOrigin(request.origin).then(function () {
       sendResponse({ success: true });
+    }).catch(function () {
+      sendResponse({ success: false });
     });
     return true;
   }
   if (request.action === "syncRegisteredScripts") {
     syncRegisteredScriptsFromStorage().then(function () {
       sendResponse({ success: true });
+    }).catch(function (e) {
+      console.error("syncRegisteredScripts failed:", e);
+      sendResponse({ success: false });
     });
     return true;
   }
