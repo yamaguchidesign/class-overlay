@@ -150,3 +150,44 @@ test('メッセージリスナー: ping / getStatus は同期で応答する', (
   assert.equal(JSON.stringify(r1), '{"pong":true}');
   assert.equal(typeof r2.enabled, 'boolean');
 });
+
+// ---- 2026-12-17 総点検で直した欠陥の回帰テスト ----
+
+function ownNode(cls) {
+  return { nodeType: 1, classList: { contains: (x) => x === cls }, closest: (sel) => (sel.includes('.' + cls) ? {} : null) };
+}
+function pageNode() {
+  return { nodeType: 1, classList: { contains: () => false }, closest: () => null };
+}
+
+test('isOnlyOwnMutations: 自分のオーバーレイを足した・消しただけなら true（描き直しのループを防ぐ）', () => {
+  const label = c.get('OVERLAY_CLASS');
+  const hover = c.get('MOUSE_OVERLAY_CLASS');
+  const body = pageNode();
+  assert.equal(c.isOnlyOwnMutations([{ type: 'childList', target: body, addedNodes: [ownNode(label)], removedNodes: [ownNode(label)] }]), true);
+  // マウス用オーバーレイの中身の書き換え（target が自分の中）
+  assert.equal(c.isOnlyOwnMutations([{ type: 'childList', target: ownNode(hover), addedNodes: [], removedNodes: [] }]), true);
+  // ページの要素が増えたら false
+  assert.equal(c.isOnlyOwnMutations([{ type: 'childList', target: body, addedNodes: [pageNode()], removedNodes: [] }]), false);
+  // ページの class 変更は false
+  assert.equal(c.isOnlyOwnMutations([{ type: 'attributes', target: pageNode(), addedNodes: [], removedNodes: [] }]), false);
+});
+
+test('オーバーレイのクラス名はページ側とぶつからない接頭辞付き', () => {
+  assert.match(c.get('OVERLAY_CLASS'), /^__class-overlay-ext-/);
+  assert.match(c.get('MOUSE_OVERLAY_CLASS'), /^__class-overlay-ext-/);
+});
+
+test('findBestPosition: 画面より下（スクロールした先）の要素でも重なりを避ける', () => {
+  const ov = c.get('overlayPositions');
+  ov.clear();
+  c.document.documentElement.scrollWidth = 1000;
+  c.document.documentElement.scrollHeight = 3000;
+  // 画面の高さ(800)より下の要素。左上にはもう別のラベルがある
+  ov.set({}, { left: 12, top: 1512, width: 50, height: 12 });
+  const r = c.findBestPosition({ left: 10, top: 1510, width: 200, height: 100 }, 50, 12, null);
+  assert.notEqual(r.position, 'top-left');
+  ov.clear();
+  delete c.document.documentElement.scrollWidth;
+  delete c.document.documentElement.scrollHeight;
+});

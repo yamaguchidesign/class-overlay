@@ -14,6 +14,45 @@ const DISPLAY_MODES = {
 
 let currentDisplayMode = DISPLAY_MODES.ALL_AND_MOUSE; // デフォルトモード
 
+// 自分のオーバーレイに付けるクラス名。ページ側の .mouse-overlay などと衝突しないよう接頭辞を付ける
+const OVERLAY_CLASS = '__class-overlay-ext-label';
+const MOUSE_OVERLAY_CLASS = '__class-overlay-ext-hover';
+
+// 要素が自分のオーバーレイ（またはその中のspan）かどうか
+function isOwnOverlayNode(node) {
+    if (!node || node.nodeType !== 1) {
+        // テキストノードなどは親で判定
+        return !!(node && node.parentElement && isOwnOverlayNode(node.parentElement));
+    }
+    return !!(node.closest && node.closest('.' + OVERLAY_CLASS + ', .' + MOUSE_OVERLAY_CLASS));
+}
+
+// MutationObserver の変化がすべて自分のオーバーレイ由来か（自分の描画で再描画が走り続けるのを防ぐ）
+function isOnlyOwnMutations(mutations) {
+    for (const m of mutations) {
+        if (isOwnOverlayNode(m.target)) continue;
+        if (m.type === 'childList') {
+            const nodes = Array.from(m.addedNodes).concat(Array.from(m.removedNodes));
+            if (nodes.length > 0 && nodes.every(n => n.nodeType === 1 && n.classList &&
+                (n.classList.contains(OVERLAY_CLASS) || n.classList.contains(MOUSE_OVERLAY_CLASS)))) {
+                continue;
+            }
+        }
+        return false;
+    }
+    return true;
+}
+
+// 再描画を間引く（スクロール・リサイズ・DOM変化が続いても delay ごとに1回だけ描き直す）
+let redrawTimer = null;
+function scheduleRedraw(delay) {
+    if (redrawTimer !== null) return;
+    redrawTimer = setTimeout(function () {
+        redrawTimer = null;
+        if (isOverlayEnabled) showAllOverlays();
+    }, delay);
+}
+
 // タグ名・クラス名・IDを色分けしたspanとしてoverlayに組み立てる（textContentで入れるのでページ由来の文字はHTMLとして解釈されない）
 function renderOverlayLabels(overlay, tagName, classes, id) {
     // 既存の中身をクリア
@@ -45,7 +84,7 @@ function renderOverlayLabels(overlay, tagName, classes, id) {
 // オーバーレイ要素を作成する関数
 function createOverlayElement(element) {
     const overlay = document.createElement('div');
-    overlay.className = 'class-name-overlay';
+    overlay.className = OVERLAY_CLASS;
 
     // 要素の情報を取得
     const tagName = getElementTagName(element);
@@ -78,7 +117,7 @@ function createOverlayElement(element) {
 // マウスオーバー用のオーバーレイ要素を作成する関数
 function createMouseOverlayElement(element) {
     const overlay = document.createElement('div');
-    overlay.className = 'mouse-overlay';
+    overlay.className = MOUSE_OVERLAY_CLASS;
 
     // 要素の情報を取得
     const tagName = getElementTagName(element);
@@ -252,14 +291,18 @@ function getElementLevel(element) {
 // オーバーレイの重なりを検出して最適な位置を選択
 function findBestPosition(elementRect, overlayWidth, overlayHeight, currentElement) {
     const positions = Object.values(OVERLAY_POSITIONS);
+    // 座標はページ全体（スクロール量込み）なので、画面の大きさではなくページの大きさと比べる
+    const docEl = document.documentElement || {};
+    const pageWidth = Math.max(docEl.scrollWidth || 0, window.innerWidth);
+    const pageHeight = Math.max(docEl.scrollHeight || 0, window.innerHeight);
 
     for (const position of positions) {
         const overlayRect = calculateOverlayPosition(elementRect, position, overlayWidth, overlayHeight);
 
         // 画面外に出ないかチェック
         if (overlayRect.left < 0 || overlayRect.top < 0 ||
-            overlayRect.left + overlayWidth > window.innerWidth ||
-            overlayRect.top + overlayHeight > window.innerHeight) {
+            overlayRect.left + overlayWidth > pageWidth ||
+            overlayRect.top + overlayHeight > pageHeight) {
             continue;
         }
 
@@ -398,8 +441,8 @@ function showAllOverlays() {
 
 // スキップすべき要素かどうかを判定
 function shouldSkipElement(element) {
-    // オーバーレイ要素自体はスキップ
-    if (element.classList.contains('class-name-overlay')) return true;
+    // オーバーレイ要素自体（とその中のspan）はスキップ
+    if (isOwnOverlayNode(element)) return true;
 
     // 非表示要素はスキップ
     const style = window.getComputedStyle(element);
@@ -490,8 +533,7 @@ function addEventListeners() {
         if (!isOverlayEnabled) return;
 
         // オーバーレイ要素自体はスキップ
-        if (event.target.classList.contains('class-name-overlay') ||
-            event.target.classList.contains('mouse-overlay')) return;
+        if (isOwnOverlayNode(event.target)) return;
 
         // 要素の情報を取得
         const tagName = getElementTagName(event.target);
@@ -517,23 +559,24 @@ function addEventListeners() {
     // スクロール時にオーバーレイを更新
     window.addEventListener('scroll', function () {
         if (isOverlayEnabled) {
-            showAllOverlays();
+            scheduleRedraw(150);
         }
-    });
+    }, { passive: true });
 
     // ウィンドウリサイズ時にオーバーレイを更新
     window.addEventListener('resize', function () {
         if (isOverlayEnabled) {
-            showAllOverlays();
+            scheduleRedraw(150);
         }
     });
 
     // DOM変更を監視してオーバーレイを更新
     const observer = new MutationObserver(function (mutations) {
-        if (isOverlayEnabled) {
-            // 少し遅延させてから更新（パフォーマンス向上）
-            setTimeout(showAllOverlays, 100);
-        }
+        if (!isOverlayEnabled) return;
+        // 自分のオーバーレイを足した・消しただけの変化は無視する（無視しないと描き直しが止まらない）
+        if (isOnlyOwnMutations(mutations)) return;
+        // 少し遅延させてから更新（パフォーマンス向上）
+        scheduleRedraw(100);
     });
 
     observer.observe(document.body, {

@@ -1,5 +1,6 @@
-/* オーバーレイのスタイル（content.jsでインラインスタイルを使用しているため、このファイルは予備として保持） */
-.class-name-overlay {
+/* オーバーレイのスタイル（content.jsでインラインスタイルを使用しているため、このファイルは予備として保持）
+   クラス名はページ側のクラスと衝突しないよう接頭辞付き（content.js の OVERLAY_CLASS / MOUSE_OVERLAY_CLASS と合わせる） */
+.__class-overlay-ext-label {
     position: absolute;
     background: transparent;
     color: white;
@@ -18,7 +19,7 @@
 }
 
 /* 色分けスタイル - 背景色で区別 */
-.class-name-overlay .tag-name {
+.__class-overlay-ext-label .tag-name {
   background: rgba(33, 150, 243, 0.9);
   color: white;
   padding: 1px 4px;
@@ -27,7 +28,7 @@
   margin-right: 2px;
 }
 
-.class-name-overlay .class-name {
+.__class-overlay-ext-label .class-name {
   background: rgba(34, 139, 34, 0.9);
   color: white;
   padding: 1px 4px;
@@ -35,7 +36,7 @@
   margin-right: 2px;
 }
 
-.class-name-overlay .id-name {
+.__class-overlay-ext-label .id-name {
   background: rgba(156, 39, 176, 0.9);
   color: white;
   padding: 1px 4px;
@@ -44,7 +45,7 @@
 }
 
 /* マウスオーバー用オーバーレイのスタイル */
-.mouse-overlay {
+.__class-overlay-ext-hover {
   position: fixed;
   background: transparent;
   color: white;
