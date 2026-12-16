@@ -164,6 +164,8 @@ function updateUI(enabled) {
     } else {
         toggleSwitch.classList.remove('active');
     }
+    // 読み上げ用にオン/オフを伝える
+    toggleSwitch.setAttribute('aria-checked', enabled ? 'true' : 'false');
 }
 
 // モードUIの更新
@@ -197,6 +199,31 @@ modeMouseOnly.addEventListener('change', async function () {
 
 // モード変更
 async function changeMode(mode) {
+    const modeTextFor = function (m) {
+        return m === 'all_and_mouse' ? chrome.i18n.getMessage('modeAllAndMouse') : chrome.i18n.getMessage('modeMouseOnly');
+    };
+    // 先に保存する（オフのサイトには content script が無く、届かなくても次にオンにしたとき使われる）
+    try {
+        await chrome.storage.local.set({ displayMode: mode });
+    } catch (error) {
+        console.error('モード保存エラー:', error);
+        statusText.textContent = chrome.i18n.getMessage('statusModeFailed');
+        statusText.style.color = '#d32f2f';
+        return;
+    }
+    // content script が入っていないタブ（オフのサイト）では、保存できたことだけ伝える
+    let hasContentScript = false;
+    try {
+        const pong = await chrome.tabs.sendMessage(currentTab.id, { action: 'ping' });
+        hasContentScript = !!(pong && pong.pong);
+    } catch (e) {
+        hasContentScript = false;
+    }
+    if (!hasContentScript) {
+        statusText.textContent = chrome.i18n.getMessage('statusModeChanged', modeTextFor(mode));
+        statusText.style.color = '#4CAF50';
+        return;
+    }
     try {
         const response = await chrome.tabs.sendMessage(currentTab.id, {
             action: 'changeMode',
@@ -224,6 +251,14 @@ toggleSwitch.addEventListener('click', async function () {
     const newState = !isCurrentlyActive;
 
     await toggleExtension(newState);
+});
+
+// キーボード（Space / Enter）でも切り替えられるようにする
+toggleSwitch.addEventListener('keydown', function (event) {
+    if (event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault();
+        toggleSwitch.click();
+    }
 });
 
 // 初期化

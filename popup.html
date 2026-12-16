@@ -59,6 +59,12 @@
             background: #4CAF50;
         }
 
+        /* キーボードで触ったときだけフォーカス枠を出す */
+        .toggle-switch:focus-visible {
+            outline: 2px solid #1976D2;
+            outline-offset: 2px;
+        }
+
         .toggle-slider {
             position: absolute;
             top: 2px;
@@ -160,15 +166,15 @@
     </div>
 
     <div class="toggle-container">
-        <div class="toggle-label" data-i18n="toggleLabel"></div>
-        <div class="toggle-switch" id="toggleSwitch">
+        <div class="toggle-label" id="toggleLabel" data-i18n="toggleLabel"></div>
+        <div class="toggle-switch" id="toggleSwitch" role="switch" tabindex="0" aria-checked="false" aria-labelledby="toggleLabel">
             <div class="toggle-slider"></div>
         </div>
     </div>
 
     <div class="mode-container">
-        <div class="mode-label" data-i18n="modeLabel"></div>
-        <div class="mode-options">
+        <div class="mode-label" id="modeLabel" data-i18n="modeLabel"></div>
+        <div class="mode-options" role="radiogroup" aria-labelledby="modeLabel">
             <label class="mode-option">
                 <input type="radio" name="displayMode" value="all_and_mouse" id="modeAllAndMouse">
                 <span class="mode-text" data-i18n="modeAllAndMouse"></span>
@@ -186,7 +192,7 @@
         <p><strong data-i18n="noteLabel"></strong> <span data-i18n="noteBody"></span></p>
     </div>
 
-    <div class="status" id="statusText" data-i18n="statusLoading"></div>
+    <div class="status" id="statusText" role="status" aria-live="polite" data-i18n="statusLoading"></div>
 
     <script src="i18n.js"></script>
     <script src="popup.js"></script>
