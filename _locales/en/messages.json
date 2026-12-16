@@ -1,9 +1,9 @@
 {
   "extName": {
-    "message": "Class Name Overlay - Show Tag, Class & ID"
+    "message": "Class Name Overlay - CSS Class Viewer, Tag & ID"
   },
   "extDescription": {
-    "message": "Show the tag, class and ID of every element right on the page. Hover to inspect, or label everything at once."
+    "message": "CSS class viewer and element inspector overlay: label every element with its tag, class and ID, or just hover. Free, no tracking."
   },
   "popupTitle": {
     "message": "Class Name Overlay"
