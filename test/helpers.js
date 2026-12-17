@@ -8,6 +8,13 @@ function fakeEl(opts = {}) {
     classList: Object.assign(opts.classes || [], {
       contains(c) { return (opts.classes || []).includes(c) || el.className === c; },
     }),
+    nodeType: 1,
+    closest(sel) {
+      // '.a, .b' 形式だけ対応（自分と親をたどる）
+      const names = sel.split(',').map((x) => x.trim().replace(/^\./, ''));
+      for (let n = el; n; n = n.parentNode) if (names.some((c) => n.classList && n.classList.contains(c))) return n;
+      return null;
+    },
     children: [],
     parentNode: opts.parentNode || null,
     _text: '',

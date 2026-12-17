@@ -5,7 +5,7 @@ const { load } = require('./load');
 
 function setup({ tabUrl = 'https://a.com/x', store = {}, permGranted = true, permThrows = false, tabReply, tabThrows = false } = {}) {
   const calls = { sent: [], tabMsgs: [], permReq: [], set: [] };
-  const toggleSwitch = { classList: { _s: new Set(), add(x) { this._s.add(x); }, remove(x) { this._s.delete(x); }, contains(x) { return this._s.has(x); } }, addEventListener() {}, style: {} };
+  const toggleSwitch = { classList: { _s: new Set(), add(x) { this._s.add(x); }, remove(x) { this._s.delete(x); }, contains(x) { return this._s.has(x); } }, addEventListener() {}, setAttribute() {}, style: {} };
   const status = { style: {}, textContent: '' };
   const radio = () => ({ addEventListener() {}, checked: false });
   const els = { toggleSwitch, statusText: status, modeAllAndMouse: radio(), modeMouseOnly: radio() };
