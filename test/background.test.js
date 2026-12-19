@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { load } = require('./load');
 
 // chrome API の記録つきスタブ
-function setup({ siteSettings = {}, granted = [], registered = [], pong = true, execFails = false } = {}) {
+function setup({ siteSettings = {}, granted = [], registered = [], pong = true, execFails = false, registerFails = false } = {}) {
   const log = { register: [], unregister: [], insertCSS: [], exec: [] };
   const regs = registered.map((id) => ({ id }));
   const listeners = {};
@@ -13,8 +13,8 @@ function setup({ siteSettings = {}, granted = [], registered = [], pong = true, 
     permissions: { contains: async ({ origins }) => granted.includes(origins[0]) },
     scripting: {
       getRegisteredContentScripts: async () => regs,
-      registerContentScripts: async (list) => { log.register.push(...list); list.forEach((x) => regs.push({ id: x.id })); },
-      unregisterContentScripts: async ({ ids }) => { log.unregister.push(...ids); },
+      registerContentScripts: async (list) => { if (registerFails) throw new Error('quota'); log.register.push(...list); list.forEach((x) => regs.push({ id: x.id })); },
+      unregisterContentScripts: async ({ ids }) => { log.unregister.push(...ids); ids.forEach((id) => { const i = regs.findIndex((x) => x.id === id); if (i >= 0) regs.splice(i, 1); }); },
       insertCSS: async (a) => { if (execFails) throw new Error('cannot inject'); log.insertCSS.push(a); },
       executeScript: async (a) => { log.exec.push(a); },
     },
@@ -46,12 +46,74 @@ test('scriptIdForOrigin: ポート違い・http/https 違いは別の ID にな�
   assert.ok(b.scriptIdForOrigin('https://' + 'a'.repeat(500) + '.com').length <= 200);
 });
 
-// 欠陥の疑い（今は直さない）：記号を全部 _ に潰すので、別のサイトが同じ ID になる
-// 例：my-site.com と my.site.com は同じ "co-https___my_site_com"。片方を登録済みだと、もう片方の登録が「登録済み」で飛ばされ、
-// 片方を解除すると、もう片方まで解除される。
-test('欠陥: 別のオリジンが同じスクリプトIDにならない', { todo: 'scriptIdForOrigin が英数字以外を全部 _ にする（ID 形式を変えると登録済みの旧IDが残るので移行が要る）' }, () => {
+test('別のオリジンが同じスクリプトIDにならない（my-site.com と my.site.com など）', () => {
   const b = setup();
   assert.notEqual(b.scriptIdForOrigin('https://my-site.com'), b.scriptIdForOrigin('https://my.site.com'));
+  assert.notEqual(b.scriptIdForOrigin('https://my_site.com'), b.scriptIdForOrigin('https://my-site.com'));
+  // 長すぎて短縮されても、最後だけ違うオリジンが同じ ID にならない
+  const long = 'https://' + 'a'.repeat(300);
+  assert.notEqual(b.scriptIdForOrigin(long + '1.com'), b.scriptIdForOrigin(long + '2.com'));
+  // '_' で始まる ID は Chrome が受け付けない
+  assert.ok(!b.scriptIdForOrigin('https://a.com').startsWith('_'));
+});
+
+test('片方のサイトを解除しても、似た名前の別サイトの登録は外れない', async () => {
+  const b = setup({
+    siteSettings: { 'https://my-site.com': false, 'https://my.site.com': true },
+    granted: ['https://my.site.com/*'],
+  });
+  await b.syncRegisteredScriptsFromStorage();
+  assert.deepEqual(b.log.unregister, [b.scriptIdForOrigin('https://my-site.com')]);
+  assert.deepEqual(b.log.register.map((x) => x.id), [b.scriptIdForOrigin('https://my.site.com')]);
+  assert.notEqual(b.log.register[0].id, b.log.unregister[0]);
+});
+
+test('移し替え: 旧IDで登録済みのサイトを新IDで登録し直し、旧IDは外す（2サイトが旧IDを共有していても両方残る）', async () => {
+  const sharedOld = 'co-https___my_site_com'; // my-site.com と my.site.com が潰れて共有していた旧ID
+  const b = setup({
+    siteSettings: { 'https://my-site.com': true, 'https://my.site.com': true, 'https://other.com': true },
+    granted: ['https://my-site.com/*', 'https://my.site.com/*', 'https://other.com/*'],
+    registered: [sharedOld, 'co-https___other_com'],
+  });
+  await b.syncRegisteredScriptsFromStorage();
+  const registeredNew = b.log.register.map((x) => x.id).sort();
+  assert.deepEqual(registeredNew, ['https://my-site.com', 'https://my.site.com', 'https://other.com'].map(b.scriptIdForOrigin).sort());
+  assert.deepEqual(b.log.unregister.slice().sort(), [sharedOld, 'co-https___other_com'].sort());
+});
+
+test('移し替え: 許可が取り消されたサイトは新IDで登録せず、旧IDだけ外す。設定（siteSettings）は書き換えない', async () => {
+  const b = setup({
+    siteSettings: { 'https://revoked.com': true },
+    granted: [],
+    registered: ['co-https___revoked_com'],
+  });
+  await b.syncRegisteredScriptsFromStorage();
+  assert.equal(b.log.register.length, 0);
+  assert.deepEqual(b.log.unregister, ['co-https___revoked_com']);
+});
+
+test('移し替えは一度で終わる: 2回目は旧IDがもう無いので何もしない', async () => {
+  const b = setup({
+    siteSettings: { 'https://a.com': true },
+    granted: ['https://a.com/*'],
+    registered: ['co-https___a_com'],
+  });
+  await b.syncRegisteredScriptsFromStorage();
+  const regs = b.log.register.length;
+  await b.syncRegisteredScriptsFromStorage();
+  assert.equal(b.log.register.length, regs);
+  assert.equal(b.log.unregister.length, 1);
+});
+
+test('移し替え: 新IDの登録に失敗したら旧IDを外さない（登録が失われない）', async () => {
+  const b = setup({
+    siteSettings: { 'https://a.com': true },
+    granted: ['https://a.com/*'],
+    registered: ['co-https___a_com'],
+    registerFails: true,
+  });
+  await assert.rejects(b.syncRegisteredScriptsFromStorage());
+  assert.equal(b.log.unregister.length, 0);
 });
 
 test('registerContentScriptForOrigin: 登録済みなら二重に登録しない／http 以外は何もしない', async () => {

@@ -127,8 +127,8 @@ test('showAllOverlays: 親子で同じ角なら、親のラベルを24px上げ�
   assert.equal(c.get('overlayPositions').get(parent).top, 78, '位置の記録も更新される');
 });
 
-// 欠陥の疑い（今は直さない）：ページ先頭(top:0)の親のラベルを24px上げると負の座標になり、ページの外に出て見えなくなる
-test('欠陥: 親のラベルを上げても画面外(負の座標)に出ない', { todo: 'moveElementUp が 0 未満を許している' }, () => {
+// ページ先頭(top:0)の親のラベルを24px上げると負の座標になり、ページの外に出て見えなくなっていた
+test('親のラベルを上げても画面外(負の座標)に出ない', () => {
   const c = setup();
   const child = pageEl({ classes: ['child'], rect: { left: 0, top: 0, width: 100, height: 100 } });
   const parent = pageEl({ classes: ['parent'], rect: { left: 0, top: 0, width: 300, height: 200 }, contains: (x) => x === child });
@@ -380,4 +380,34 @@ test('initializeExtension: 今のサイトがオンのときだけラベルを�
   assert.equal(c.get('currentDisplayMode'), 'mouse_only');
   // マウスのみモードでは全表示のラベルは無く、マウス用の1個だけ
   assert.equal(c.get('overlayElements').size, 0);
+});
+
+test('moveElementUp: 上げると 0 未満になるときは動かさず false、動かせるときは true', () => {
+  const c = setup();
+  const ov = c.get('overlayPositions');
+  const els = c.get('overlayElements');
+  const a = {}; const b = {};
+  els.set(a, { style: {} }); ov.set(a, { left: 0, top: 10, width: 50, height: 20 });
+  els.set(b, { style: {} }); ov.set(b, { left: 0, top: 30, width: 50, height: 20 });
+  assert.equal(c.moveElementUp(a, 24), false);
+  assert.equal(ov.get(a).top, 10);
+  assert.equal(c.moveElementUp(b, 24), true);
+  assert.equal(ov.get(b).top, 6);
+});
+
+test('ページ先頭の親子: 親のラベルを動かせないときは子のラベルが別の位置に出て、親と重ならない', () => {
+  const c = setup();
+  const child = pageEl({ classes: ['child'], rect: { left: 0, top: 0, width: 100, height: 100 } });
+  const parent = pageEl({ classes: ['parent'], rect: { left: 0, top: 0, width: 300, height: 200 }, contains: (x) => x === child });
+  child.parentNode = parent;
+  parent.parentNode = c.document.body;
+  c.document.querySelectorAll = () => [child, parent];
+  c.enable();
+  c.showAllOverlays();
+  const pos = c.get('overlayPositions');
+  assert.equal(pos.size, 2);
+  for (const r of pos.values()) assert.ok(r.top >= 0, `top=${r.top}`);
+  const [r1, r2] = [...pos.values()];
+  const overlap = r1.left < r2.left + r2.width && r2.left < r1.left + r1.width && r1.top < r2.top + r2.height && r2.top < r1.top + r1.height;
+  assert.equal(overlap, false);
 });
