@@ -326,9 +326,10 @@ function findBestPosition(elementRect, overlayWidth, overlayHeight, currentEleme
         if (overlappingElement && currentElement) {
             const shouldMoveUp = shouldMoveElementUp(currentElement, overlappingElement);
             if (shouldMoveUp) {
-                // 親要素または兄要素を上に24px移動
-                moveElementUp(overlappingElement, 24);
-                return { position, rect: overlayRect };
+                // 親要素または兄要素を上に24px移動。ページ上端などで動かせないときは、この位置を諦めて次の候補へ
+                if (moveElementUp(overlappingElement, 24)) {
+                    return { position, rect: overlayRect };
+                }
             }
         }
     }
@@ -361,11 +362,13 @@ function shouldMoveElementUp(currentElement, overlappingElement) {
 }
 
 // 要素のオーバーレイを上に移動
+// 動かしたら true。動かせない（ラベルがない・上げると画面の外に出る）ときは false
 function moveElementUp(element, offset) {
     const overlay = overlayElements.get(element);
     if (overlay) {
         const currentRect = overlayPositions.get(element);
         if (currentRect) {
+            if (currentRect.top - offset < 0) return false;
             const newRect = {
                 ...currentRect,
                 top: currentRect.top - offset
@@ -374,8 +377,10 @@ function moveElementUp(element, offset) {
             // オーバーレイの位置を更新
             overlay.style.top = newRect.top + 'px';
             overlayPositions.set(element, newRect);
+            return true;
         }
     }
+    return false;
 }
 
 // すべての要素にオーバーレイを表示する関数
